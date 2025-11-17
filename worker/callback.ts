@@ -1,4 +1,4 @@
-import { decodeJwt } from "jose";
+import { decodeJwt, SignJWT } from "jose";
 
 export async function callback(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -20,8 +20,9 @@ export async function callback(request: Request, env: Env): Promise<Response> {
   const clientId = env.GOOGLE_CLIENT_ID;
   const clientSecret = env.GOOGLE_CLIENT_SECRET;
   const redirectUri = env.OAUTH_REDIRECT_URI;
+  const jwtSecret = env.JWT_SECRET;
 
-  if (!clientId || !clientSecret || !redirectUri) {
+  if (!clientId || !clientSecret || !redirectUri || !jwtSecret) {
     return new Response("Missing required environment variables", { status: 500 });
   }
 
@@ -65,10 +66,25 @@ export async function callback(request: Request, env: Env): Promise<Response> {
     }
     console.log(email);
 
-    // Return the email address
-    return new Response(JSON.stringify({ email }), {
+    // Create JWT token
+    const secret = new TextEncoder().encode(jwtSecret);
+    const jwt = await new SignJWT({ email })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .setIssuer("https://auth-example.selcukcihan.workers.dev")
+      .setAudience("https://auth-example.selcukcihan.workers.dev")
+      .sign(secret);
+
+    // Create secure, httpOnly cookie
+    const cookie = `auth_token=${jwt}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600`;
+
+    // Redirect to main page with cookie
+    return new Response(null, {
+      status: 302,
       headers: {
-        "Content-Type": "application/json",
+        "Location": "/",
+        "Set-Cookie": cookie,
       },
     });
   } catch (error) {

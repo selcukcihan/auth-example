@@ -39,10 +39,18 @@ function App() {
       </div>
       <div className="card">
         <button
-          onClick={() => {
-            fetch("/api/")
-              .then((res) => res.json() as Promise<{ name: string }>)
-              .then((data) => setName(data.name));
+          onClick={async () => {
+            try {
+              const response = await fetch("/api/info");
+              if (response.ok) {
+                const data = await response.json();
+                setName(data.email || "unknown");
+              } else {
+                setName("error");
+              }
+            } catch {
+              setName("error");
+            }
           }}
           aria-label="get name"
         >
